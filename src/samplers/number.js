@@ -1,47 +1,36 @@
 export function sampleNumber(schema) {
-  let res = 0;
-  if (schema.type === 'number' && (schema.format === 'float' || schema.format === 'double')) {
-    res = 0.1;
-  }
-  if (typeof schema.exclusiveMinimum === 'boolean' || typeof schema.exclusiveMaximum === 'boolean') { //legacy support for jsonschema draft 4 of exclusiveMaximum/exclusiveMinimum as booleans
-    if (schema.maximum && schema.minimum) {
-      res = schema.exclusiveMinimum ? Math.floor(schema.minimum) + 1 : schema.minimum;
-      if ((schema.exclusiveMaximum && res >= schema.maximum) ||
-        ((!schema.exclusiveMaximum && res > schema.maximum))) {
-        res = (schema.maximum + schema.minimum) / 2;
-      }
-      return res;
-    }
-    if (schema.minimum) {
-      if (schema.exclusiveMinimum) {
-        return Math.floor(schema.minimum) + 1;
-      } else {
-        return schema.minimum;
-      }
-    }
-    if (schema.maximum) {
-      if (schema.exclusiveMaximum) {
-        return (schema.maximum > 0) ? 0 : Math.floor(schema.maximum) - 1;
-      } else {
-        return (schema.maximum > 0) ? 0 : schema.maximum;
-      }
-    }
-  } else {
-    if (schema.minimum) {
-      return schema.minimum;
-    }
-    if (schema.exclusiveMinimum) {
-      res = Math.floor(schema.exclusiveMinimum) + 1;
+  let minimum = schema.minimum === undefined ? -Infinity : schema.minimum;
+  let maximum = schema.maximum === undefined ? Infinity : schema.maximum;
+  let exclusiveMinimum = schema.exclusiveMinimum === true;
+  let exclusiveMaximum = schema.exclusiveMaximum === true;
 
-      if (res === schema.exclusiveMaximum) {
-        res = (res + Math.floor(schema.exclusiveMaximum) - 1) / 2;
-      }
-    } else if (schema.exclusiveMaximum) {
-      res = Math.floor(schema.exclusiveMaximum) - 1;
-    } else if (schema.maximum) {
-      res = schema.maximum;
-    }
+  // OpenAPI 3.0 uses boolean exclusivity; JSON Schema uses numeric bounds.
+  if (typeof schema.exclusiveMinimum === 'number' && schema.exclusiveMinimum >= minimum) {
+    minimum = schema.exclusiveMinimum;
+    exclusiveMinimum = true;
+  }
+  if (typeof schema.exclusiveMaximum === 'number' && schema.exclusiveMaximum <= maximum) {
+    maximum = schema.exclusiveMaximum;
+    exclusiveMaximum = true;
   }
 
-  return res;
+  const integer = schema.type === 'integer';
+  let result = schema.type === 'number' && ['float', 'double'].includes(schema.format) ? 0.1 : 0;
+  if (Number.isFinite(minimum)) {
+    result = exclusiveMinimum ? Math.floor(minimum) + 1 : integer ? Math.ceil(minimum) : minimum;
+  } else if (Number.isFinite(maximum)) {
+    result = exclusiveMaximum ? Math.ceil(maximum) - 1 : integer ? Math.floor(maximum) : maximum;
+  }
+
+  if (result > maximum || (exclusiveMaximum && result >= maximum)) {
+    result = integer
+      ? exclusiveMaximum ? Math.ceil(maximum) - 1 : Math.floor(maximum)
+      : minimum / 2 + maximum / 2;
+  }
+
+  if (result < minimum || result > maximum ||
+    (exclusiveMinimum && result <= minimum) || (exclusiveMaximum && result >= maximum)) {
+    throw new Error('Cannot sample a number within the specified bounds.');
+  }
+  return result;
 }

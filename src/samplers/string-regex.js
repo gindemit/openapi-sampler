@@ -121,6 +121,9 @@ function getRepetitionsBasedOnQuantifierParameters(
         throw new Error('Unknown quantifier symbol provided.');
     }
   } else if (quantifierMin != null && quantifierMax != null) {
+    if (Number(quantifierMin) > Number(quantifierMax)) {
+      throw new Error('Numbers out of order in {} quantifier.');
+    }
     repetitions = intSample(parseInt(quantifierMin), parseInt(quantifierMax));
   } else if (quantifierMin != null && quantifierMax == null) {
     repetitions = parseInt(quantifierMin);

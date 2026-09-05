@@ -1,4 +1,9 @@
 import { traverse } from '../traverse';
+
+function defineSampleProperty(target, name, value) {
+  Object.defineProperty(target, name, { value, enumerable: true, configurable: true, writable: true });
+}
+
 export function sampleObject(schema, options = {}, spec, context) {
   let res = {};
   const depth = (context && context.depth || 1);
@@ -7,7 +12,7 @@ export function sampleObject(schema, options = {}, spec, context) {
 
     // Prepare for skipNonRequired option
     const requiredProperties = Array.isArray(schema.required) ? schema.required : [];
-    const requiredPropertiesMap = {};
+    const requiredPropertiesMap = Object.create(null);
 
     for (const requiredProperty of requiredProperties) {
         requiredPropertiesMap[requiredProperty] = true;
@@ -15,7 +20,7 @@ export function sampleObject(schema, options = {}, spec, context) {
 
     Object.keys(schema.properties).forEach(propertyName => {
       // skip before traverse that could be costly
-      if (options.skipNonRequired && !requiredPropertiesMap.hasOwnProperty(propertyName)) {
+      if (options.skipNonRequired && !Object.prototype.hasOwnProperty.call(requiredPropertiesMap, propertyName)) {
         return;
       }
 
@@ -27,34 +32,40 @@ export function sampleObject(schema, options = {}, spec, context) {
       if (options.skipWriteOnly && sample.writeOnly) {
         return;
       }
-      res[propertyName] = sample.value;
+      defineSampleProperty(res, propertyName, sample.value);
     });
   }
 
   if (schema && typeof schema.additionalProperties === 'object') {
     const propertyName = schema.additionalProperties['x-additionalPropertiesName'] || 'property';
-    res[`${String(propertyName)}1`] = traverse(schema.additionalProperties, options, spec, {depth: depth + 1 }).value;
-    res[`${String(propertyName)}2`] = traverse(schema.additionalProperties, options, spec, {depth: depth + 1 }).value;
+    let nextIndex = 1;
+    for (let added = 0; added < 2; added++) {
+      let candidate;
+      do {
+        candidate = `${String(propertyName)}${nextIndex++}`;
+      } while (schema.properties && Object.prototype.hasOwnProperty.call(schema.properties, candidate));
+      defineSampleProperty(res, candidate, traverse(schema.additionalProperties, options, spec, {depth: depth + 1 }).value);
+    }
   }
 
   // Strictly enforce maxProperties constraint
-  if (schema && typeof schema.properties === 'object' && schema.maxProperties !== undefined && Object.keys(res).length > schema.maxProperties) {
+  if (schema && schema.maxProperties !== undefined && Object.keys(res).length > schema.maxProperties) {
     const filteredResult = {};
     let propertiesAdded = 0;
 
     // Always include required properties first, if present
     const requiredProperties = Array.isArray(schema.required) ? schema.required : [];
     requiredProperties.forEach(propName => {
-        if (res[propName] !== undefined) {
-            filteredResult[propName] = res[propName];
+        if (Object.prototype.hasOwnProperty.call(res, propName) && res[propName] !== undefined) {
+            defineSampleProperty(filteredResult, propName, res[propName]);
             propertiesAdded++;
         }
     });
 
     // Add other properties until maxProperties is reached
     Object.keys(res).forEach(propName => {
-        if (propertiesAdded < schema.maxProperties && !filteredResult.hasOwnProperty(propName)) {
-            filteredResult[propName] = res[propName];
+        if (propertiesAdded < schema.maxProperties && !Object.prototype.hasOwnProperty.call(filteredResult, propName)) {
+            defineSampleProperty(filteredResult, propName, res[propName]);
             propertiesAdded++;
         }
     });

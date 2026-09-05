@@ -25,7 +25,7 @@ function commonDateTimeSample({ min, max, omitTime, omitDate }) {
   if (res.length < min) {
     console.warn(`Using minLength = ${min} is incorrect with format "date-time"`);
   }
-  if (max && res.length > max) {
+  if (max !== undefined && res.length > max) {
     console.warn(`Using maxLength = ${max} is incorrect with format "date-time"`);
   }
   return res;
@@ -48,7 +48,7 @@ function defaultSample(min, max, _propertyName, pattern, enablePatterns = false)
     return faker.regexSample(pattern);
   }
   let res = ensureMinLength('string', min);
-  if (max && res.length > max) {
+  if (max !== undefined && res.length > max) {
     res = res.substring(0, max);
   }
   return res;

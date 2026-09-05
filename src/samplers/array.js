@@ -6,7 +6,7 @@ export function sampleArray(schema, options = {}, spec, context) {
   // for the sake of simplicity, we're treating `contains` in a similar way to `items`
   const items = schema.prefixItems || schema.items || schema.contains;
   if (Array.isArray(items)) {
-    arrayLength = Math.max(arrayLength, items.length);
+    arrayLength = Math.min(schema.maxItems != undefined ? schema.maxItems : Infinity, Math.max(arrayLength, items.length));
   }
 
   let itemSchemaGetter = itemNumber => {
