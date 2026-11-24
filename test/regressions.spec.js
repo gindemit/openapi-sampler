@@ -20,6 +20,7 @@ describe('schema constraint regressions', () => {
     { type: 'integer', exclusiveMinimum: -2, exclusiveMaximum: 0 },
     { type: ['integer', 'null'], minimum: 1.5 },
     { type: 'number', minimum: 1, multipleOf: 2 },
+    { type: 'number', multipleOf: 0.25 },
     { type: 'number', minimum: -1, exclusiveMaximum: 0, multipleOf: 0.25 },
     { type: 'number', maximum: -0.2, multipleOf: 0.5 },
     { type: 'integer', minimum: 1, multipleOf: 0.75 },
@@ -97,6 +98,7 @@ describe('schema constraint regressions', () => {
     { type: 'integer', minimum: 0.2, maximum: 0.8 },
     { type: 'number', minimum: 2, maximum: 1 },
     { type: 'number', minimum: 1, maximum: 1, exclusiveMaximum: true },
+    { type: 'integer', minimum: 1, maximum: 1, multipleOf: 2 },
   ])('rejects unsatisfiable numeric bounds %j', schema => {
     expect(() => sample(schema)).toThrow('specified bounds');
   });
