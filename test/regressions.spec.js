@@ -1,4 +1,5 @@
 import Ajv from 'ajv';
+import Ajv2020 from 'ajv/dist/2020';
 import { sample, inferType } from '../src/openapi-sampler';
 import { regexSample } from '../src/samplers/string-regex';
 import { toRFCDateTime, mergeDeep, uuid } from '../src/utils';
@@ -17,6 +18,15 @@ describe('schema constraint regressions', () => {
     { type: 'integer', minimum: 1.2, maximum: 3.8 },
     { type: 'integer', maximum: -1.2 },
     { type: 'integer', exclusiveMinimum: -2, exclusiveMaximum: 0 },
+    { type: ['integer', 'null'], minimum: 1.5 },
+    { type: 'number', minimum: 1, multipleOf: 2 },
+    { type: 'number', minimum: -1, exclusiveMaximum: 0, multipleOf: 0.25 },
+    { type: 'number', maximum: -0.2, multipleOf: 0.5 },
+    { type: 'integer', minimum: 1, multipleOf: 0.75 },
+    { type: 'number', exclusiveMinimum: 0.5, maximum: 0.75, multipleOf: 0.25 },
+    { anyOf: [{ type: 'null' }] },
+    { oneOf: [{ type: 'null' }, { type: 'integer' }] },
+    { oneOf: [{ type: 'array', items: { const: 'item' } }, { type: 'boolean' }] },
     { type: 'string', maxLength: 0 },
     { type: 'string', minLength: 12, maxLength: 15 },
     { type: 'array', maxItems: 0, items: { type: 'string' } },
@@ -66,6 +76,20 @@ describe('schema constraint regressions', () => {
 
   test('prefix items respect maximum length', () => {
     expect(sample({ type: 'array', maxItems: 1, prefixItems: [{ const: 1 }, { const: 2 }] })).toEqual([1]);
+  });
+
+  test.each([
+    [{ prefixItems: [{ const: 'head' }] }, ['head']],
+    [{ prefixItems: [{ const: 'head' }], items: { const: 'tail' }, minItems: 2 }, ['head', 'tail']],
+    [{ prefixItems: [{ const: 'head' }], items: false }, ['head']],
+    [{ prefixItems: [{ const: 'head' }], minItems: 2 }, ['head', null]],
+    [{ items: true, minItems: 2 }, [null, null]],
+    [{ minItems: 2 }, [null, null]],
+  ])('samples arrays with prefix or unconstrained items %j', (constraints, expected) => {
+    const schema = { type: 'array', ...constraints };
+    const result = sample(schema);
+    expect(result).toEqual(expected);
+    expect(new Ajv2020({ strict: false }).validate(schema, result)).toBe(true);
   });
 
   test.each([

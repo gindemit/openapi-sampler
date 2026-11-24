@@ -146,7 +146,7 @@ export function traverse(schema, options, spec, context) {
     }
     let sampler = _samplers[type];
     if (sampler) {
-      example = sampler(schema, options, spec, context);
+      example = sampler(schema.type === type ? schema : { ...schema, type }, options, spec, context);
     }
   }
 
@@ -167,7 +167,8 @@ export function traverse(schema, options, spec, context) {
     const localExample = traverse({...schema, oneOf: undefined, anyOf: undefined }, options, spec, context);
     const subSchemaExample = traverse(selectedSubSchema, options, spec, context);
 
-    if (typeof localExample.value === 'object' && typeof subSchemaExample.value === 'object') {
+    const isObjectRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+    if (isObjectRecord(localExample.value) && isObjectRecord(subSchemaExample.value)) {
       const mergedExample = mergeDeep(localExample.value, subSchemaExample.value);
       return {...subSchemaExample, value: mergedExample };
     }

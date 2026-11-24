@@ -10,6 +10,7 @@ const schemaKeywordTypes = {
   pattern: 'string',
 
   items: 'array',
+  prefixItems: 'array',
   maxItems: 'array',
   minItems: 'array',
   uniqueItems: 'array',
