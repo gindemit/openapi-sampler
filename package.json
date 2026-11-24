@@ -12,7 +12,7 @@
     "coverage": "npm run lint && jest --runInBand --coverage",
     "coveralls": "cat ./coverage/lcov.info | coveralls",
     "build": "gulp build",
-    "prepublishOnly": "npm run build"
+    "prepare": "npm run build"
   },
   "files": [
     "src/",
