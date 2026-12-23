@@ -230,3 +230,71 @@ describe('utility contracts', () => {
     expect(uuid('id')).not.toBe(uuid('name'));
   });
 });
+
+describe('allOf keeps pinned (enum/const/example/default) property values', () => {
+  const spec = {
+    components: {
+      schemas: {
+        ErrorResponse: { type: 'object', properties: { message: { type: 'string' }, code: { type: 'string' } } },
+        NotFoundError: { allOf: [{ $ref: '#/components/schemas/ErrorResponse' }] },
+        Code: { type: 'string', enum: ['ref-code'] },
+      },
+    },
+  };
+
+  test('parent enum sibling of allOf wins over a generic $ref member (ApiDef 410 errors)', () => {
+    const schema = {
+      type: 'object',
+      allOf: [{ $ref: '#/components/schemas/NotFoundError' }],
+      properties: { code: { type: 'string', enum: ['not-found-organization'] } },
+    };
+    expect(sample(schema, {}, spec)).toEqual({ message: 'string', code: 'not-found-organization' });
+  });
+
+  test('parent property given as $ref to an enum schema wins', () => {
+    const schema = {
+      type: 'object',
+      allOf: [{ $ref: '#/components/schemas/ErrorResponse' }],
+      properties: { code: { $ref: '#/components/schemas/Code' } },
+    };
+    expect(sample(schema, {}, spec)).toEqual({ message: 'string', code: 'ref-code' });
+  });
+
+  test('parent example, const and default win over generic member properties', () => {
+    const schema = {
+      type: 'object',
+      allOf: [{ type: 'object', properties: { a: { type: 'string' }, b: { type: 'string' }, c: { type: 'string' } } }],
+      properties: { a: { type: 'string', example: 'ex' }, b: { const: 'k' }, c: { type: 'string', default: 'd' } },
+    };
+    expect(sample(schema)).toEqual({ a: 'ex', b: 'k', c: 'd' });
+  });
+
+  test('member enum still wins over a generic parent property', () => {
+    const schema = {
+      type: 'object',
+      allOf: [{ type: 'object', properties: { code: { type: 'string', enum: ['nf'] } } }],
+      properties: { code: { type: 'string' } },
+    };
+    expect(sample(schema)).toEqual({ code: 'nf' });
+  });
+
+  test('earlier-sibling enum wins over a later generic sibling', () => {
+    const schema = {
+      allOf: [
+        { type: 'object', properties: { code: { type: 'string', enum: ['nf'] } } },
+        { type: 'object', properties: { code: { type: 'string' } } },
+      ],
+    };
+    expect(sample(schema)).toEqual({ code: 'nf' });
+  });
+
+  test('when several sources pin a property, the last one wins', () => {
+    const schema = {
+      allOf: [
+        { type: 'object', properties: { code: { type: 'string', enum: ['first'] } } },
+        { type: 'object', properties: { code: { type: 'string', enum: ['second'] } } },
+      ],
+    };
+    expect(sample(schema)).toEqual({ code: 'second' });
+  });
+});
